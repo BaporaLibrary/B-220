@@ -397,7 +397,6 @@
                     const newRead = rawNewRead !== "" ? parseInt(rawNewRead) : t.oldReading;
                     const unitsUsed = newRead - t.oldReading;
                     
-                    // NEW: Highlight Units in RED if the new reading is typed smaller than the old reading
                     if (unitsUsed < 0 && rawNewRead !== "") {
                         document.getElementById(`units-${t.id}`).style.color = "red";
                         document.getElementById(`units-${t.id}`).style.fontWeight = "bold";
@@ -490,8 +489,28 @@
 
             try {
                 await fetch(API_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(dataToSave) });
-                alert(`SUCCESS: Data sent for ${selectedMonth}!`);
-                loadHistory(); 
+                
+                // MONTHLY CYCLE ENGINE: Instantly update readings and clear the board!
+                tenants.forEach(t => {
+                    const isActive = document.getElementById(`active-${t.id}`).checked;
+                    const newReadInput = parseInt(document.getElementById(`newRead-${t.id}`).value);
+                    if(isActive && newReadInput > 0) {
+                        t.oldReading = newReadInput;
+                        t.prevPending = parseInt(document.getElementById(`newBal-${t.id}`).innerText) || 0;
+                    }
+                });
+                const waterNewRead = parseInt(document.getElementById(`newRead-water`).value);
+                if(waterNewRead > 0) waterMotor.oldReading = waterNewRead;
+                
+                saveMemory();
+                renderTable(); // This automatically wipes the input boxes clean
+                calculateAll(); // Resets totals to zero
+
+                alert(`SUCCESS: Data sent for ${selectedMonth}! Board reset for next month.`);
+                
+                // Quietly reload history data for the modal in the background
+                fetch(API_URL).then(res => res.json()).then(data => { if(data.length > 0) fullDatabaseHistory = data; });
+                
             } catch (error) { alert("Network error. Could not reach Google Sheets."); }
             document.getElementById('loading').style.display = 'none';
         }
